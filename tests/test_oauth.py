@@ -142,9 +142,7 @@ class TestDomainAwareCookies:
 
         monkeypatch.setattr(rewards_http.urllib3, 'PoolManager', FakePool)
         client = rewards_http.RewardsHttp(
-            cookie_records=[
-                {'name': '_U', 'value': 'secret', 'domain': '.bing.com', 'path': '/'}
-            ]
+            cookie_records=[{'name': '_U', 'value': 'secret', 'domain': '.bing.com', 'path': '/'}]
         )
         client.get(rewards_http.PANELFLYOUT_URL)
         headers = captured['headers']
