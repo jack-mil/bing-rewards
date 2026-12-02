@@ -1,11 +1,11 @@
 # Bing-Rewards
 
 <div align="center">
-<img alt="PyPI - Python Version" src="https://img.shields.io/pypi/pyversions/bing-rewards?style=flat-square&label=Python&logo=python&logoColor=yellow">
-<a href="https://pypi.org/p/bing-rewards/"> <img alt="PyPi" src="https://img.shields.io/pypi/v/bing-rewards?label=PyPI&style=flat-square&logo=pypi&logoColor=yellow"></a>
-<a href="https://pypi.org/p/bing-rewards/"> <img alt="PyPI - Downloads" src="https://img.shields.io/pypi/dm/bing-rewards?style=flat-square&label=Downloads&color=orange"></a>
+<img alt="PyPI - Python Version" src="https://img.shields.io/pypi/pyversions/auto-bing-rewards?style=flat-square&label=Python&logo=python&logoColor=yellow">
+<a href="https://pypi.org/project/auto-bing-rewards/"> <img alt="PyPi" src="https://img.shields.io/pypi/v/auto-bing-rewards?label=PyPI&style=flat-square&logo=pypi&logoColor=yellow"></a>
+<a href="https://pypi.org/project/auto-bing-rewards/"> <img alt="PyPI - Downloads" src="https://img.shields.io/pypi/dm/auto-bing-rewards?style=flat-square&label=Downloads&color=orange"></a>
 <br>
-<img alt="PyPI - License" src="https://img.shields.io/pypi/l/bing-rewards?style=flat-square&label=License&color=blueviolet">
+<img alt="PyPI - License" src="https://img.shields.io/pypi/l/auto-bing-rewards?style=flat-square&label=License&color=blueviolet">
 </div>
 
 ### A CLI app to perform Bing searches
@@ -34,16 +34,16 @@ Please submit an issue or pull-request if you have an idea for a feature
 > This was originally created in a different age, when Bing & MS was much simpler and less bloated with AI ~~slop~~ tools. Users have reported a wide variety of success on whether this method works at all with the new systems. See some of the pinned or closed issues for reports from others that may improve success. I maintain the *code* in a working state as an excersie in Python packaging, but do *not* personally use the utility, and **cannot guarantee this method will even generate points anymore**!
 
 ## Installation
-Bing-rewards is a CLI application distributed on PyPI. You can install it however you prefer to manage Python applications on your system. I recommend `pipx` or `uv`.
+This fork is published on PyPI as [`auto-bing-rewards`](https://pypi.org/project/auto-bing-rewards/) (publisher: [involvex](https://github.com/involvex)). Install it however you prefer to manage Python applications on your system. I recommend `pipx` or `uv`.
 
 ### With [`pipx`](https://pipx.pypa.io/stable/) or `pip`
 ```bash
-pipx install bing-rewards
+pipx install auto-bing-rewards
 ```
 
 ### With [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
 ```sh
-uv tool install bing-rewards
+uv tool install auto-bing-rewards
 ```
 
 These commands will make the executable `bing-rewards` available on your PATH.
@@ -173,7 +173,7 @@ This project is managed by the [`uv`](https://docs.astral.sh/uv) toolchain.
 Ensure you have `uv` installed on your system. This is probably available in your package manager,
 or can be installed with `pip` or `pipx`
 
-Then, fork the repository on Github and clone to your machine. The first invocation of any `uv` command will install the `bing-rewards` package in editable mode, with the dev dependencies (`ruff` and `pre-commit`) automatically.
+Then, fork the repository on Github and clone to your machine. The first invocation of any `uv` command will install the `auto-bing-rewards` package in editable mode, with the dev dependencies (`ruff` and `pre-commit`) automatically.
 
 Install the defined pre-commit hooks: `uv run pre-commit install --install-hooks`
 

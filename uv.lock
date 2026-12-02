@@ -16,8 +16,8 @@ wheels = [
 ]
 
 [[package]]
-name = "bing-rewards"
-version = "3.3.0"
+name = "auto-bing-rewards"
+version = "3.3.1"
 source = { editable = "." }
 dependencies = [
     { name = "pynput" },

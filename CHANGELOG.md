@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.3.1](https://github.com/involvex/bing-rewards/compare/v3.3.0...v3.3.1) (2026-12-02)
+
+
+### Changes
+
+* publish fork metadata as PyPI project `auto-bing-rewards` (publisher involvex)
+* point package URLs and README badges/install docs at the involvex fork
+* OAuth Bearer auth for `--points` / `--earn`, `--explore-only` Auf-Bing-erkunden filter, and earn points summary
+
 ## [3.3.0](https://github.com/jack-mil/bing-rewards/compare/v3.2.1...v3.3.0) (2025-07-17)
 
 

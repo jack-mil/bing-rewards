@@ -1,15 +1,15 @@
 [project]
-  name = "bing-rewards"
-  version = "3.3.0"
+  name = "auto-bing-rewards"
+  version = "3.3.1"
   requires-python = ">=3.10,<3.16"
   description = "Perform automated Bing Rewards searches"
   readme = "README.md"
   license = "MIT"
   license-files = ["LICENSE"]
   authors = [
-    { name = "jack-mil", email = "62065280+jack-mil@users.noreply.github.com" },
+    { name = "involvex", email = "39644169+involvex@users.noreply.github.com" },
   ]
-  keywords = ["automation", "bing", "search", "pynput"]
+  keywords = ["automation", "bing", "rewards", "search", "pynput", "selenium"]
   classifiers = [
     "Topic :: Utilities",
     "Operating System :: Microsoft :: Windows",
@@ -31,9 +31,10 @@
   headless = ["selenium~=4.20"]
 
   [project.urls]
-    Source = "https://github.com/jack-mil/bing-rewards"
-    Issues = "https://github.com/jack-mil/bing-rewards/issues"
-    Changelog = "https://github.com/jack-mil/bing-rewards/blob/master/CHANGELOG.md"
+    Homepage = "https://pypi.org/project/auto-bing-rewards/"
+    Source = "https://github.com/involvex/bing-rewards"
+    Issues = "https://github.com/involvex/bing-rewards/issues"
+    Changelog = "https://github.com/involvex/bing-rewards/blob/master/CHANGELOG.md"
 
   # Install an executable entrypoint
   [project.scripts]

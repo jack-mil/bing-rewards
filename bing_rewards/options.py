@@ -22,9 +22,15 @@ from pathlib import Path
 import bing_rewards
 
 try:
-    __version = metadata.version('bing_rewards')
+    # PyPI distribution name for this fork; fall back for editable / legacy installs.
+    __version__ = metadata.version('auto-bing-rewards')
 except metadata.PackageNotFoundError:
-    __version = 'unknown+local'
+    try:
+        __version__ = metadata.version('bing_rewards')
+    except metadata.PackageNotFoundError:
+        __version__ = 'unknown+local'
+# Back-compat alias used by older call sites.
+__version = __version__
 
 # Number of searches to make
 DESKTOP_COUNT = 33
@@ -116,10 +122,10 @@ def parse_args() -> Namespace:
         description=bing_rewards.__doc__.format(
             DESKTOP_COUNT=DESKTOP_COUNT,
             MOBILE_COUNT=MOBILE_COUNT,
-            VERSION=__version,
+            VERSION=__version__,
             CONFIG=config_location(),
         ),
-        epilog='* Repository and issues: https://github.com/jack-mil/bing-search',
+        epilog='* Repository and issues: https://github.com/involvex/bing-rewards',
         formatter_class=RawDescriptionHelpFormatter,
         prog=Path(sys.argv[0]).name,
     )
@@ -128,7 +134,7 @@ def parse_args() -> Namespace:
         p.suggest_on_error = True  # pyright: ignore[reportUnreachable]
         p.color = True
 
-    p.add_argument('--version', action='version', version=f'%(prog)s v{__version}')
+    p.add_argument('--version', action='version', version=f'%(prog)s v{__version__}')
     p.add_argument(
         '-c',
         '--count',

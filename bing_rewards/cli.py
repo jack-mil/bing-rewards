@@ -352,7 +352,7 @@ def main() -> int:
         return setup_login(options)
 
     report = RunReport(
-        version=app_options.__version,
+        version=app_options.__version__,
         backend=resolve_backend(options),
         dryrun=bool(getattr(options, 'dryrun', False)),
     )
@@ -376,7 +376,7 @@ def main() -> int:
         if options.json:
             print(json.dumps(snapshot.to_dict(), indent=2))
         else:
-            print(f'bing-rewards v{app_options.__version} · points read-out')
+            print(f'bing-rewards v{app_options.__version__} · points read-out')
             print(f'  source: {snapshot.source or "none"}')
             print(f'  available points: {snapshot.available_points}')
             print(f'  level: {snapshot.level}')
