@@ -68,6 +68,7 @@ Clone the repo and install locally. See: [Developing](#development--contribution
   See also: `"browser-path"` option in the [config](#configuration) file.
 
 - To earn points from searching, you *must* also have logged into [bing.com](https://www.bing.com) with your Microsoft account at least once, to save cookies.
+- For `--earn`, `--explore-only`, and `--points`, run **`bing-rewards --setup-login`** once. That opens a dedicated Edge profile (not your default Edge User Data), signs you into Rewards, and saves session cookies plus an OAuth Bearer token. Platform `dapi/me` is an API — opening it in a browser tab will show “website is not available”; that is expected.
 
 ## Usage
 
@@ -119,9 +120,10 @@ Options supplied at execution time override any config.
 | `-X`, `--no-exit`          | Do not close the browser after completing a search                                                     |
 | `--profile`                | Run searches using specified Chrome profile(s). Multiple profiles can be specified to run sequentially |
 | `--ime`                    | Triggers Windows IME to switch to English input by pressing "shift"                                    |
-| `--earn`                   | Discover and complete earn activities from `rewards.bing.com/earn` (daily set, explore, polls, quizzes) instead of searches. Requires selenium |
-| `--daily-set-only`         | With `--earn`, only complete daily-set quiz/poll items                                                  |
-| `--explore-only`           | With `--earn`, only complete explore click-through cards                                                |
+| `--setup-login`            | One-time Edge/Chrome login on a dedicated profile; saves cookies + OAuth token for `--earn` / `--points` (does not reuse default Edge User Data) |
+| `--earn`                   | Discover and complete earn activities (daily set, explore, polls, quizzes) instead of searches. Needs OAuth token from `--setup-login`; cookies still used for `reportActivity` |
+| `--daily-set-only`         | Only complete daily-set quiz/poll items (implies `--earn`)                                              |
+| `--explore-only`           | Only complete "Explore on Bing" / "Auf Bing erkunden" cards (implies `--earn`); skips sweepstakes / Weiter verdienen |
 | `--earn-headed`            | Run the `--earn` browser visibly (for debugging)                                                        |
 
 ## Config
@@ -151,11 +153,11 @@ The default user agents that are passed to the Chrome process are below.
 You may want to experiment with different user agents, or update versions accordingly.
 Alternate user agents can be set in the config file.
 
-Edge Browser on Windows 10 desktop:
-> Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edge/126.0.0.0
+Edge Browser on Windows 10 desktop (note the ``Edg/`` token — legacy ``Edge/`` is rejected by rewards.bing.com):
+> Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0
 
 Mobile Edge Browser on Pixel 6 phone:
->  Mozilla/5.0 (Linux; Android 14; Pixel 6 Build/AP2A.240605.024) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36 Edge/121.0.2277.138
+> Mozilla/5.0 (Linux; Android 14; Pixel 6 Build/AP2A.240605.024) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36 EdgA/158.0.0.0
 
 
 ## Words

@@ -131,9 +131,22 @@ def _parse_streaks(streaks_obj: object) -> dict[str, StreakInfo]:
 
 
 def parse_dapi_me(data: object) -> RewardsSnapshot:
-    """Parse the primary ``dapi/me`` transport response."""
+    """Parse the primary ``dapi/me`` transport response.
+
+    Handles both the legacy ``options=613`` dashboard shape and the Edge
+    ``Profile,Promotions`` envelope ``{code, response:{balance, promotions}}``.
+    """
     snapshot = RewardsSnapshot(source='dapi/me')
     root = _as_mapping(data)
+
+    # Edge Profile,Promotions: { code: 0, response: { balance, promotions } }
+    edge_response = _as_mapping(root.get('response'))
+    if edge_response and ('balance' in edge_response or 'promotions' in edge_response):
+        snapshot.available_points = _first_int(edge_response.get('balance') or 0)
+        if snapshot.available_points == 0:
+            snapshot.missing_sections.append('available_points')
+        snapshot.missing_sections.append('counters')
+        return snapshot
 
     user_status = _as_mapping(root.get('userStatus') or root.get('user') or root)
     if not user_status and root:

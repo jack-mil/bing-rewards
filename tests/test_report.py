@@ -50,6 +50,25 @@ class TestAccountRun:
         a = AccountRun(profile='Default', points_before=100, points_after=130)
         assert a.points_gained == 30
 
+    def test_points_gained_falls_back_to_earn_points(self) -> None:
+        a = AccountRun(profile='Default', earn_points=70)
+        assert a.points_gained == 70
+
+    def test_render_shows_earn_points_fallback(self) -> None:
+        r = RunReport(version='3.3.0')
+        r.accounts.append(
+            AccountRun(
+                profile='Default',
+                earn_points=70,
+                earn_completed=['a', 'b'],
+                earn_skipped=['c'] * 23,
+            )
+        )
+        r.finish()
+        text = render_text_summary(r)
+        assert 'points +70 (earn +70)' in text
+        assert 'earn: 2 completed (+70 pts), 23 skipped, 0 failed' in text
+
     def test_to_dict(self) -> None:
         a = AccountRun(
             profile='Default',

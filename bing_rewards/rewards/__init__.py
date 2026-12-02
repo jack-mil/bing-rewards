@@ -13,6 +13,7 @@ degradation when sections are missing.
 from bing_rewards.rewards.api import RewardsClient
 from bing_rewards.rewards.http import (
     DAPI_ME_URL,
+    EDGE_DAPI_ME_URL,
     GETUSERINFO_URL,
     PANELFLYOUT_URL,
     RewardsHttp,
@@ -30,6 +31,7 @@ from bing_rewards.rewards.parse import (
 
 __all__ = [
     'DAPI_ME_URL',
+    'EDGE_DAPI_ME_URL',
     'GETUSERINFO_URL',
     'PANELFLYOUT_URL',
     'RewardsClient',

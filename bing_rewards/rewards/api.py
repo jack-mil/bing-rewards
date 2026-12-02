@@ -14,6 +14,7 @@ from __future__ import annotations
 from bing_rewards.log import get_logger
 from bing_rewards.rewards.http import (
     DAPI_ME_URL,
+    EDGE_DAPI_ME_URL,
     GETUSERINFO_URL,
     PANELFLYOUT_URL,
     RewardsHttp,
@@ -47,14 +48,27 @@ class RewardsClient:
 
         Returns a snapshot even if all transports fail (all zeros, with
         ``missing_sections`` listing every section).
+
+        With a Bearer token, prefer the Edge ``Profile,Promotions`` query, then
+        the legacy ``options=613`` dashboard shape. Cookie-only transports
+        (panelflyout / getuserinfo) remain as fallbacks.
         """
         last_error: str | None = None
 
-        for name, url, parser in (
-            ('dapi/me', DAPI_ME_URL, parse_dapi_me),
-            ('panelflyout', PANELFLYOUT_URL, parse_panelflyout),
-            ('getuserinfo', GETUSERINFO_URL, parse_getuserinfo),
-        ):
+        transports: list[tuple[str, str, object]] = []
+        if self.http.access_token:
+            transports.append(('dapi/me (edge)', EDGE_DAPI_ME_URL, parse_dapi_me))
+            transports.append(('dapi/me', DAPI_ME_URL, parse_dapi_me))
+        else:
+            transports.append(('dapi/me', DAPI_ME_URL, parse_dapi_me))
+        transports.extend(
+            (
+                ('panelflyout', PANELFLYOUT_URL, parse_panelflyout),
+                ('getuserinfo', GETUSERINFO_URL, parse_getuserinfo),
+            )
+        )
+
+        for name, url, parser in transports:
             try:
                 data = self.http.json_get(url)
             except RewardsHttpError as e:
@@ -83,10 +97,16 @@ class RewardsClient:
         reason = ' '.join((last_error or 'unknown').split())
         if len(reason) > MAX_ERROR_LEN:
             reason = reason[: MAX_ERROR_LEN - 3] + '...'
+        hint = (
+            'run --setup-login (saves OAuth Bearer + cookies)'
+            if not self.http.access_token
+            else 're-run --setup-login to refresh the OAuth token'
+        )
         log.warning(
             'Rewards read-out unavailable (%s); using default search counts. '
-            'Pass --cookies-file or run --setup-login to enable quota data.',
+            'Pass --cookies-file or %s to enable quota data.',
             reason,
+            hint,
         )
         return RewardsSnapshot(source='none', missing_sections=['all'])
 

@@ -13,7 +13,8 @@ from unittest.mock import MagicMock
 from bing_rewards import cli
 from bing_rewards import options as app_options
 from bing_rewards.cli import _format_error, _resolve_count
-from bing_rewards.report import STATUS_FAILED, RunReport
+from bing_rewards.earn.models import EarnReport
+from bing_rewards.report import STATUS_FAILED, RunReport, render_text_summary
 from bing_rewards.search.plan import SearchBudget, SearchContext, SearchPlan
 
 
@@ -92,6 +93,99 @@ class TestSearchErrorCapture:
         assert report.status == STATUS_FAILED
 
 
+class TestRunEarnReport:
+    def test_earn_report_is_recorded(self, monkeypatch) -> None:
+        """Earn outcomes must appear in the summary instead of vanishing."""
+        monkeypatch.setattr(
+            cli.earn_module,
+            'run_earn',
+            lambda _opts: EarnReport(
+                completed=['A'],
+                skipped=['B'],
+                failed=['network down'],
+                points_earned=10,
+            ),
+        )
+        monkeypatch.setattr(cli, '_fetch_snapshot', lambda _opts: None)
+        report = RunReport(version='test', backend='selenium')
+
+        assert cli._run_earn(Namespace(), 'Default', report) is True
+        assert len(report.accounts) == 1
+        account = report.accounts[0]
+        assert account.earn_completed == ['A']
+        assert account.earn_skipped == ['B']
+        assert account.earn_failed == ['network down']
+        assert account.earn_points == 10
+        assert account.points_gained == 10
+        assert account.status == STATUS_FAILED
+        assert 'network down' in (account.error or '')
+        report.finish()
+        assert report.status == STATUS_FAILED
+        assert 'earn: 1 completed (+10 pts), 1 skipped, 1 failed' in render_text_summary(report)
+
+
+class TestExploreOnlyRouting:
+    def test_explore_only_runs_earn_not_searches(self, monkeypatch) -> None:
+        """`--explore-only` without `--earn` must not fall through to searches."""
+        calls: list[str] = []
+
+        def fake_searches(*_args, **_kwargs) -> None:
+            calls.append('search')
+
+        def fake_earn(*_args, **_kwargs) -> bool:
+            calls.append('earn')
+            return True
+
+        monkeypatch.setattr(cli, '_run_searches', fake_searches)
+        monkeypatch.setattr(cli, '_run_earn', fake_earn)
+
+        opts = Namespace(
+            earn=False,
+            explore_only=True,
+            daily_set_only=False,
+            headless=True,
+            mobile=False,
+            desktop=False,
+            max_searches=None,
+        )
+        ctx = SearchContext(
+            options=opts,
+            plan=SearchPlan(),
+            budget=SearchBudget(),
+            words=iter([]),
+        )
+        report = RunReport(version='test', backend='selenium')
+        cli._run_all_profiles(ctx, ['Default'], report)
+
+        assert calls == ['earn']
+
+    def test_daily_set_only_runs_earn_not_searches(self, monkeypatch) -> None:
+        calls: list[str] = []
+
+        monkeypatch.setattr(cli, '_run_searches', lambda *_a, **_k: calls.append('search'))
+        monkeypatch.setattr(cli, '_run_earn', lambda *_a, **_k: calls.append('earn') or True)
+
+        opts = Namespace(
+            earn=False,
+            explore_only=False,
+            daily_set_only=True,
+            headless=True,
+            mobile=False,
+            desktop=False,
+            max_searches=None,
+        )
+        ctx = SearchContext(
+            options=opts,
+            plan=SearchPlan(),
+            budget=SearchBudget(),
+            words=iter([]),
+        )
+        report = RunReport(version='test', backend='selenium')
+        cli._run_all_profiles(ctx, ['Default'], report)
+
+        assert calls == ['earn']
+
+
 class TestFormatError:
     def test_condenses_stacktrace(self) -> None:
         err = RuntimeError(
@@ -123,6 +217,7 @@ class TestFetchSnapshot:
         cookie_file = tmp_path / 'cookies.json'
         cookie_file.write_text(json.dumps({'MC1': 'abc'}))
         monkeypatch.setattr(app_options, 'cookies_location', lambda: cookie_file)
+        monkeypatch.setattr(cli, '_access_token', lambda: 'bearer-tok')
 
         captured: dict[str, object] = {}
 
@@ -141,4 +236,6 @@ class TestFetchSnapshot:
 
         opts = Namespace(cookies_file=None)
         assert cli._fetch_snapshot(opts) == 'snapshot'
-        assert captured['cookies'] == {'MC1': 'abc'}
+        records = captured.get('cookie_records') or []
+        assert isinstance(records, list) and any(r.get('name') == 'MC1' for r in records)
+        assert captured['access_token'] == 'bearer-tok'

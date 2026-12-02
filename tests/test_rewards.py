@@ -131,6 +131,12 @@ class TestParseDapiMe:
         assert 'counters' in s.missing_sections
         assert 'available_points' in s.missing_sections
 
+    def test_edge_profile_promotions_envelope(self) -> None:
+        """MRS Edge dapi/me shape: {code, response:{balance, promotions}}."""
+        s = parse_dapi_me({'code': 0, 'response': {'balance': 4242, 'promotions': []}})
+        assert s.available_points == 4242
+        assert 'counters' in s.missing_sections
+
     def test_counter_key_normalization(self) -> None:
         data = {
             'userStatus': {

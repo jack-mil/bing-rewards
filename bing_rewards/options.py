@@ -43,18 +43,19 @@ SEARCH_DELAY = 6.0
 # Bing Search base url, with new form= parameter (code differs per browser?)
 URL = 'https://www.bing.com/search?form=QBRE&q='
 
-# Edge Browser user agents
-# Makes Google Chrome look like MS Edge to Bing
+# Edge Browser user agents (token is ``Edg/``, not legacy ``Edge/``).
+# rewards.bing.com rejects outdated/Chrome-looking UAs with
+# "Dashboard does not support your browser".
 MOBILE_AGENT = (
     'Mozilla/5.0 (Linux; Android 14; Pixel 6 Build/AP2A.240605.024) '
     'AppleWebKit/537.36 (KHTML, like Gecko) '
-    'Chrome/121.0.0.0 Mobile Safari/537.36 Edge/121.0.2277.138'
+    'Chrome/158.0.0.0 Mobile Safari/537.36 EdgA/158.0.0.0'
 )
 
 DESKTOP_AGENT = (
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
     'AppleWebKit/537.36 (KHTML, like Gecko) '
-    'Chrome/126.0.0.0 Safari/537.36 Edge/126.0.0.0'
+    'Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0'
 )
 
 
@@ -235,9 +236,10 @@ def parse_args() -> Namespace:
     p.add_argument(
         '--setup-login',
         help=(
-            'One-time login for headless mode: opens a visible Chrome window '
-            'using the headless profile so you can log into bing.com. '
-            'Cookies persist for future --headless runs.'
+            'One-time login for headless mode, --earn, and --points: opens a visible '
+            'Edge (preferred) or Chrome window on a dedicated profile so you can sign '
+            'into Microsoft Rewards. Saves session cookies plus an OAuth Bearer token '
+            'for platform APIs (dapi/me). Does not reuse your default Edge User Data.'
         ),
         action='store_true',
     )
@@ -246,21 +248,24 @@ def parse_args() -> Namespace:
         help=(
             'Discover and complete earn activities from '
             'https://rewards.bing.com/earn (daily set, explore, polls, quizzes) '
-            'instead of searches. Requires selenium; uses the same persistent '
-            'profile as --headless.'
+            'instead of searches. Uses the OAuth token + cookies from --setup-login '
+            '(or --cookies-file for reportActivity); no browser is launched.'
         ),
         action=BooleanOptionalAction,
         default=None,
     )
     p.add_argument(
         '--daily-set-only',
-        help='With --earn, only complete daily-set quiz/poll items',
+        help='Only complete daily-set quiz/poll items (implies --earn)',
         action=BooleanOptionalAction,
         default=None,
     )
     p.add_argument(
         '--explore-only',
-        help='With --earn, only complete explore click-through cards',
+        help=(
+            'Only complete "Explore on Bing" / "Auf Bing erkunden" cards '
+            '(implies --earn). Skips Weiter verdienen, sweepstakes, and partner promos.'
+        ),
         action=BooleanOptionalAction,
         default=None,
     )
@@ -310,7 +315,8 @@ def parse_args() -> Namespace:
         '--cookies-file',
         help=(
             'Optional JSON file with session cookies (name->value) for '
-            'authenticated dashboard reads (--points) or --backend api.'
+            'authenticated dashboard reads (--points), --earn or --backend api. '
+            'Defaults to the file written by --setup-login.'
         ),
         type=str,
     )
@@ -414,6 +420,11 @@ def cookies_location() -> Path:
     return config_location().parent / 'cookies.json'
 
 
+def tokens_location() -> Path:
+    """Default path for the OAuth token file written by --setup-login."""
+    return config_location().parent / 'tokens.json'
+
+
 def read_config() -> Config:
     """Read a configuration file if it exists, otherwise write (and return) default settings."""
     config_file: Path = config_location()
@@ -459,5 +470,10 @@ def get_options() -> Namespace:
     # Ensure all boolean options are set
     result.no_window = not result.window
     result.no_exit = not result.exit
+
+    # --explore-only / --daily-set-only are earn filters. Without this,
+    # `bing-rewards --explore-only` would silently run normal searches.
+    if result.explore_only or result.daily_set_only:
+        result.earn = True
 
     return result

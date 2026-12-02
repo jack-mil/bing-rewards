@@ -50,6 +50,9 @@ class AccountRun:
     mobile: QuotaStats = field(default_factory=QuotaStats)
     points_before: int | None = None
     points_after: int | None = None
+    # Offer-reported points from --earn / --explore-only (fallback when
+    # dashboard balance snapshots are unavailable).
+    earn_points: int = 0
     searches: int = 0
     earn_completed: list[str] = field(default_factory=list)
     earn_skipped: list[str] = field(default_factory=list)
@@ -60,9 +63,11 @@ class AccountRun:
 
     @property
     def points_gained(self) -> int | None:
-        if self.points_before is None or self.points_after is None:
-            return None
-        return self.points_after - self.points_before
+        if self.points_before is not None and self.points_after is not None:
+            return self.points_after - self.points_before
+        if self.earn_points > 0:
+            return self.earn_points
+        return None
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -73,6 +78,7 @@ class AccountRun:
             'points_before': self.points_before,
             'points_after': self.points_after,
             'points_gained': self.points_gained,
+            'earn_points': self.earn_points,
             'searches': self.searches,
             'earn': {
                 'completed': list(self.earn_completed),
@@ -159,11 +165,12 @@ def render_text_summary(report: RunReport) -> str:
     for account in report.accounts:
         gained = account.points_gained
         gained_text = f'+{gained}' if gained is not None else 'unknown'
-        balance = (
-            f'{account.points_before} -> {account.points_after}'
-            if account.points_before is not None and account.points_after is not None
-            else 'unknown'
-        )
+        if account.points_before is not None and account.points_after is not None:
+            balance = f'{account.points_before} -> {account.points_after}'
+        elif account.earn_points > 0:
+            balance = f'earn +{account.earn_points}'
+        else:
+            balance = 'unknown'
         lines.append(
             f'  profile "{account.profile}" [{account.status}]'
             f' · desktop {account.desktop.label}'
@@ -173,8 +180,9 @@ def render_text_summary(report: RunReport) -> str:
             f' · {_format_duration(account.duration_s)}'
         )
         if account.earn_completed or account.earn_skipped or account.earn_failed:
+            earn_pts = f' (+{account.earn_points} pts)' if account.earn_points else ''
             lines.append(
-                f'    earn: {len(account.earn_completed)} completed,'
+                f'    earn: {len(account.earn_completed)} completed{earn_pts},'
                 f' {len(account.earn_skipped)} skipped,'
                 f' {len(account.earn_failed)} failed'
             )

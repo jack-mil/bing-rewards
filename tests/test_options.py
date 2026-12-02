@@ -6,7 +6,8 @@
 
 from __future__ import annotations
 
-from argparse import ArgumentTypeError
+from argparse import ArgumentTypeError, Namespace
+from functools import partial
 from typing import TYPE_CHECKING
 
 import pytest
@@ -14,9 +15,11 @@ import pytest
 if TYPE_CHECKING:
     from pathlib import Path
 
+import bing_rewards.options as app_options
 from bing_rewards.options import (
     DESKTOP_COUNT,
     MOBILE_COUNT,
+    Config,
     resolve_delay,
     resolve_earn_delay,
     valid_file,
@@ -98,3 +101,45 @@ class TestDefaults:
 
     def test_mobile_count(self) -> None:
         assert MOBILE_COUNT == 23
+
+
+def _cli_overrides(**flags: object) -> Namespace:
+    """Namespace with None for every Config field, plus explicit CLI overrides.
+
+    Mirrors argparse: absent flags stay None so get_options keeps Config defaults.
+    """
+    args = Namespace(**{name: None for name in Config.__dataclass_fields__})
+    for key, value in flags.items():
+        setattr(args, key, value)
+    return args
+
+
+class TestEarnImplications:
+    def test_explore_only_implies_earn(self, monkeypatch, tmp_path: Path) -> None:
+        """`bing-rewards --explore-only` must run earn, not silent searches."""
+        monkeypatch.setattr(app_options, 'config_location', lambda: tmp_path / 'config.json')
+        monkeypatch.setattr(app_options, 'read_config', Config)
+        monkeypatch.setattr(app_options, 'parse_args', partial(_cli_overrides, explore_only=True))
+
+        opts = app_options.get_options()
+        assert opts.explore_only is True
+        assert opts.earn is True
+
+    def test_daily_set_only_implies_earn(self, monkeypatch, tmp_path: Path) -> None:
+        monkeypatch.setattr(app_options, 'config_location', lambda: tmp_path / 'config.json')
+        monkeypatch.setattr(app_options, 'read_config', Config)
+        monkeypatch.setattr(app_options, 'parse_args', partial(_cli_overrides, daily_set_only=True))
+
+        opts = app_options.get_options()
+        assert opts.daily_set_only is True
+        assert opts.earn is True
+
+    def test_plain_run_does_not_enable_earn(self, monkeypatch, tmp_path: Path) -> None:
+        monkeypatch.setattr(app_options, 'config_location', lambda: tmp_path / 'config.json')
+        monkeypatch.setattr(app_options, 'read_config', Config)
+        monkeypatch.setattr(app_options, 'parse_args', _cli_overrides)
+
+        opts = app_options.get_options()
+        assert opts.earn is False
+        assert opts.explore_only is False
+        assert opts.daily_set_only is False

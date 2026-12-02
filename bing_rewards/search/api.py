@@ -20,7 +20,7 @@ import uuid
 from typing import TYPE_CHECKING
 
 from bing_rewards.log import get_logger
-from bing_rewards.options import resolve_delay
+from bing_rewards.options import cookies_location, resolve_delay
 from bing_rewards.rewards.api import RewardsClient
 from bing_rewards.rewards.http import (
     BING_ORIGIN,
@@ -29,6 +29,7 @@ from bing_rewards.rewards.http import (
     RewardsHttpError,
     load_cookies,
 )
+from bing_rewards.rewards.oauth import load_access_token
 from bing_rewards.search.types import SearchOutcome
 
 if TYPE_CHECKING:
@@ -69,22 +70,25 @@ def search(
         outcome.complete = True
         return outcome
 
-    cookies_file = getattr(options, 'cookies_file', None) or ''
-    if not cookies_file:
-        outcome.error = f'--backend api requires --cookies-file <path> (profile "{profile}")'
-        log.error(outcome.error)
-        return outcome
+    # --setup-login writes a default cookie file; honour it just like --earn.
+    explicit = getattr(options, 'cookies_file', None)
+    cookies_file = explicit if explicit else str(cookies_location())
 
     try:
         cookies = load_cookies(cookies_file)
     except (OSError, ValueError, TypeError) as e:
-        outcome.error = f'could not load cookies file {cookies_file}: {e}'
+        outcome.error = (
+            f'--backend api needs session cookies for profile "{profile}": '
+            f'run --setup-login or pass --cookies-file <path> ({e})'
+        )
         log.error(outcome.error)
         return outcome
 
-    http = RewardsHttp(cookies=cookies, user_agent=agent)
+    token = load_access_token()
+    access_token = token.access_token if token else ''
+    http = RewardsHttp(cookies=cookies, user_agent=agent, access_token=access_token)
 
-    # Best-effort points-before snapshot.
+    # Best-effort points-before snapshot (needs Bearer for dapi/me).
     points_before = _points(http)
 
     cvid = _new_guid()

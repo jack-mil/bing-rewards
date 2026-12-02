@@ -29,6 +29,8 @@ class EarnOffer:
     complete: bool = False
     date: str = ''  # daily-set date (MM/DD/YYYY) when from dailySetPromotions
     hash: str = ''  # activity hash usable with reportActivity
+    # flyout bucket: explore_on_bing | more | daily_set | platform | ''
+    source: str = ''
 
     @property
     def points_remaining(self) -> int:
@@ -60,6 +62,7 @@ class EarnOffer:
             'complete': self.complete,
             'date': self.date,
             'hash': self.hash,
+            'source': self.source,
             'is_complete': self.is_complete,
             'is_locked': self.is_locked,
             'is_reportable': self.is_reportable,

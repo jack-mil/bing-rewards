@@ -31,11 +31,13 @@ from bing_rewards.report import (
     STATUS_FAILED,
     STATUS_NO_POINTS,
     AccountRun,
+    QuotaStats,
     RunReport,
     render_text_summary,
 )
 from bing_rewards.rewards import RewardsClient, RewardsHttp
-from bing_rewards.rewards.http import load_cookies
+from bing_rewards.rewards.http import load_cookie_records, load_cookies
+from bing_rewards.rewards.oauth import load_access_token
 from bing_rewards.search import SearchOutcome, perform_searches, resolve_backend
 from bing_rewards.search.plan import (
     SearchBudget,
@@ -220,18 +222,75 @@ def _run_searches(
     report.accounts.append(account)
 
 
+def _apply_quotas_to_account(account: AccountRun, snapshot: RewardsSnapshot | None) -> None:
+    """Copy desktop/mobile search quotas from a dashboard snapshot."""
+    if snapshot is None:
+        return
+    desktop = snapshot.desktop
+    if desktop.known:
+        account.desktop = QuotaStats(
+            earned=desktop.earned,
+            maximum=desktop.maximum,
+            remaining=desktop.remaining,
+            known=True,
+        )
+    mobile = snapshot.mobile
+    if mobile.known:
+        account.mobile = QuotaStats(
+            earned=mobile.earned,
+            maximum=mobile.maximum,
+            remaining=mobile.remaining,
+            known=True,
+        )
+
+
+def _snapshot_points(snapshot: RewardsSnapshot | None) -> int | None:
+    """Return available points when the snapshot actually has them."""
+    if snapshot is None or 'available_points' in snapshot.missing_sections:
+        return None
+    return snapshot.available_points
+
+
 def _run_earn(options: Namespace, profile: str, report: RunReport) -> bool:
     """Run earn activities for one profile. Returns False if interrupted."""
     print(f'Running earn activities for profile "{profile}"...')
     earn_options = _profile_options(options, profile)
+
+    account = AccountRun(profile=profile, backend=report.backend)
+    report.accounts.append(account)
+    started = time.monotonic()
+
+    snap_before = _fetch_snapshot(earn_options)
+    account.points_before = _snapshot_points(snap_before)
+    _apply_quotas_to_account(account, snap_before)
+
     try:
-        earn_module.run_earn(earn_options)
+        result = earn_module.run_earn(earn_options)
     except KeyboardInterrupt:
         print('CTRL-C pressed, terminating')
+        account.status = STATUS_FAILED
+        account.error = 'interrupted'
+        account.duration_s = time.monotonic() - started
         report.status = STATUS_FAILED
-        report.error = 'interrupted'
         return False
-    print('Earn activities complete!')
+
+    account.earn_completed = list(result.completed)
+    account.earn_skipped = list(result.skipped)
+    account.earn_failed = list(result.failed)
+    account.earn_points = int(result.points_earned)
+
+    snap_after = _fetch_snapshot(earn_options)
+    account.points_after = _snapshot_points(snap_after)
+    _apply_quotas_to_account(account, snap_after)
+
+    account.duration_s = time.monotonic() - started
+    if result.failed:
+        account.status = STATUS_FAILED
+        account.error = '; '.join(result.failed)[:MAX_ERROR_LEN]
+        log.error('Earn failed for profile %s: %s', profile, account.error)
+        print(f'Earn activities failed for profile "{profile}": {account.error}')
+    else:
+        print('Earn activities complete!')
     return True
 
 
@@ -241,20 +300,37 @@ def _cookie_file(options: Namespace) -> Path:
     return Path(explicit) if explicit else app_options.cookies_location()
 
 
+def _access_token() -> str:
+    """Load a saved OAuth Bearer token, or empty string if missing/expired."""
+    token = load_access_token()
+    return token.access_token if token else ''
+
+
 def _fetch_snapshot(options: Namespace) -> RewardsSnapshot | None:
     """Fetch the Rewards dashboard snapshot (best-effort; never crashes).
 
-    Without session cookies the Rewards endpoints redirect to OAuth sign-in,
-    so skip the request entirely instead of emitting a misleading warning on
-    every run. Quota-aware searching simply falls back to configured counts.
+    Platform ``dapi/me`` needs a Bearer token from ``--setup-login``. Without
+    cookies *and* a token, skip the request instead of warning on every run.
+    Quota-aware searching simply falls back to configured counts.
     """
     cookie_file = _cookie_file(options)
-    if not cookie_file.is_file():
-        log.debug('Rewards read-out skipped: no cookie file at %s', cookie_file)
+    access_token = _access_token()
+    if not cookie_file.is_file() and not access_token:
+        log.debug('Rewards read-out skipped: no cookie/token files')
         return None
     try:
-        cookies = load_cookies(cookie_file)
-        http = RewardsHttp(cookies=cookies)
+        records: list[dict] = []
+        cookies: dict[str, str] = {}
+        if cookie_file.is_file():
+            try:
+                records = load_cookie_records(cookie_file)
+            except (OSError, ValueError, TypeError):
+                cookies = load_cookies(cookie_file)
+        http = RewardsHttp(
+            cookie_records=records or None,
+            cookies=cookies or None,
+            access_token=access_token,
+        )
         client = RewardsClient(http=http)
         return client.fetch_snapshot()
     except Exception as e:  # noqa: BLE001 - dashboard read-out is best-effort
@@ -286,7 +362,14 @@ def main() -> int:
     if getattr(options, 'points', False):
         cookie_file = _cookie_file(options)
         cookies = load_cookies(cookie_file) if cookie_file.is_file() else {}
-        http = RewardsHttp(cookies=cookies)
+        access_token = _access_token()
+        if not access_token:
+            log.error(
+                '--points needs an OAuth Bearer token: run --setup-login '
+                '(prod.rewardsplatform.microsoft.com/dapi/me is an API, not a webpage)'
+            )
+            return EXIT_ERROR
+        http = RewardsHttp(cookies=cookies, access_token=access_token)
         client = RewardsClient(http=http)
         snapshot = client.fetch_snapshot()
 
@@ -309,8 +392,16 @@ def main() -> int:
     words = word_generator()
     budget = SearchBudget(max_searches=getattr(options, 'max_searches', None))
 
-    # Fetch the dashboard snapshot for quota-aware searching (unless dryrun).
-    snapshot = _fetch_snapshot(options) if not options.dryrun else None
+    # Search-quota snapshot is only useful when searching. Earn/explore-only
+    # uses cookies via the earn client and should not warn about search counts.
+    do_earn = bool(
+        getattr(options, 'earn', False)
+        or getattr(options, 'explore_only', False)
+        or getattr(options, 'daily_set_only', False)
+    )
+    snapshot = None
+    if not do_earn and not options.dryrun:
+        snapshot = _fetch_snapshot(options)
     plan = plan_searches(snapshot) if snapshot else SearchPlan()
 
     profiles = options.profile
@@ -341,7 +432,12 @@ def _run_all_profiles(
 ) -> None:
     """Run searches and/or earn for every configured profile."""
     options = ctx.options
-    do_earn = bool(getattr(options, 'earn', False))
+    # --explore-only / --daily-set-only imply earn (also applied in get_options).
+    do_earn = bool(
+        getattr(options, 'earn', False)
+        or getattr(options, 'explore_only', False)
+        or getattr(options, 'daily_set_only', False)
+    )
     do_search = not do_earn
 
     for profile in profiles:

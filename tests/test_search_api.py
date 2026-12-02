@@ -36,7 +36,10 @@ def _options(**overrides: object) -> Namespace:
 
 
 class TestSearchNoCookies:
-    def test_no_cookies_file_sets_error(self) -> None:
+    def test_no_cookies_file_sets_error(self, monkeypatch, tmp_path) -> None:
+        monkeypatch.setattr(
+            'bing_rewards.search.api.cookies_location', lambda: tmp_path / 'cookies.json'
+        )
         opts = _options(cookies_file='')
         outcome = search(2, _FakeWords(['a', 'b']), 'Mozilla/5.0', opts, 'Default')
         assert outcome.backend == 'api'
