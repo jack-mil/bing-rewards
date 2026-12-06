@@ -115,7 +115,7 @@ def _read_cookie_file(path: str | Path) -> object:
     # so tests can mock ``os.name == 'posix'`` without forcing PosixPath.
     p = path if isinstance(path, Path) else Path(path)
     if os.name == 'posix':
-        mode = stat.S_IMODE(p.stat().st_mode)
+        mode = stat.S_IMODE(os.stat(os.fspath(p)).st_mode)  # noqa: PTH116
         if mode & 0o077:
             raise ValueError(
                 f'cookie file {p} is readable by others ({oct(mode)}); '
