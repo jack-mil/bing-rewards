@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 from argparse import Namespace
 from unittest.mock import MagicMock
 
@@ -216,6 +217,8 @@ class TestFetchSnapshot:
         """--setup-login's exported cookie file is picked up automatically."""
         cookie_file = tmp_path / 'cookies.json'
         cookie_file.write_text(json.dumps({'MC1': 'abc'}))
+        if os.name == 'posix':
+            cookie_file.chmod(0o600)
         monkeypatch.setattr(app_options, 'cookies_location', lambda: cookie_file)
         monkeypatch.setattr(cli, '_access_token', lambda: 'bearer-tok')
 

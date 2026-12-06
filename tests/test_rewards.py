@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import pytest
 
+from bing_rewards.rewards import http as rewards_http
 from bing_rewards.rewards.http import load_cookies
 from bing_rewards.rewards.models import RewardsSnapshot, SearchQuota, StreakInfo
 from bing_rewards.rewards.parse import (
@@ -19,6 +20,13 @@ from bing_rewards.rewards.parse import (
     parse_html_sign_in,
     parse_panelflyout,
 )
+
+
+def _write_private_cookie_file(path, text: str):
+    path.write_text(text)
+    if os.name == 'posix':
+        path.chmod(0o600)
+    return path
 
 
 class TestSearchQuota:
@@ -205,32 +213,36 @@ class TestParseHtmlSignIn:
 
 class TestLoadCookies:
     def test_load_dict_cookies(self, tmp_path) -> None:
-        p = tmp_path / 'cookies.json'
-        p.write_text('{"MC1": "abc", "SRCHHPGUSR": "xyz"}')
+        p = _write_private_cookie_file(
+            tmp_path / 'cookies.json',
+            '{"MC1": "abc", "SRCHHPGUSR": "xyz"}',
+        )
         cookies = load_cookies(p)
         assert cookies == {'MC1': 'abc', 'SRCHHPGUSR': 'xyz'}
 
     def test_load_list_cookies(self, tmp_path) -> None:
-        p = tmp_path / 'cookies.json'
-        p.write_text('[{"name": "MC1", "value": "abc"}, {"name": "SRCHHPGUSR", "value": "xyz"}]')
+        p = _write_private_cookie_file(
+            tmp_path / 'cookies.json',
+            '[{"name": "MC1", "value": "abc"}, {"name": "SRCHHPGUSR", "value": "xyz"}]',
+        )
         cookies = load_cookies(p)
         assert cookies == {'MC1': 'abc', 'SRCHHPGUSR': 'xyz'}
 
     def test_load_malformed_list_missing_key(self, tmp_path) -> None:
-        p = tmp_path / 'cookies.json'
-        p.write_text('[{"name": "MC1"}, {"name": "SRCHHPGUSR", "value": "xyz"}]')
+        p = _write_private_cookie_file(
+            tmp_path / 'cookies.json',
+            '[{"name": "MC1"}, {"name": "SRCHHPGUSR", "value": "xyz"}]',
+        )
         with pytest.raises(ValueError, match='missing required key'):
             load_cookies(p)
 
     def test_load_non_object_entry(self, tmp_path) -> None:
-        p = tmp_path / 'cookies.json'
-        p.write_text('["not-an-object"]')
+        p = _write_private_cookie_file(tmp_path / 'cookies.json', '["not-an-object"]')
         with pytest.raises(TypeError, match='non-object entry'):
             load_cookies(p)
 
     def test_load_not_object_or_list(self, tmp_path) -> None:
-        p = tmp_path / 'cookies.json'
-        p.write_text('"just a string"')
+        p = _write_private_cookie_file(tmp_path / 'cookies.json', '"just a string"')
         with pytest.raises(TypeError, match='must contain a JSON object or list'):
             load_cookies(p)
 
@@ -244,7 +256,7 @@ class TestLoadCookies:
 
         monkeypatch.setattr(os, 'name', 'posix')
         with (
-            patch('os.stat', return_value=FakeStatResult()),
+            patch.object(rewards_http.os, 'stat', return_value=FakeStatResult()),
             pytest.raises(ValueError, match='readable by others'),
         ):
             load_cookies(p)
@@ -258,6 +270,6 @@ class TestLoadCookies:
             st_mode = 0o100600  # regular file, rw-------
 
         monkeypatch.setattr(os, 'name', 'posix')
-        with patch('os.stat', return_value=FakeStatResult()):
+        with patch.object(rewards_http.os, 'stat', return_value=FakeStatResult()):
             cookies = load_cookies(p)
             assert cookies == {'MC1': 'abc'}

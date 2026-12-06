@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from bing_rewards import login
 from bing_rewards.log import get_logger
-from bing_rewards.search import api, pynput, selenium
+from bing_rewards.search import api
 from bing_rewards.search.types import SearchOutcome, resolve_backend
 
 if TYPE_CHECKING:
@@ -38,8 +38,10 @@ def perform_searches(
         return api.search(count, words, agent, options, profile)
 
     if backend == 'selenium':
+        from bing_rewards.search import selenium as selenium_backend  # noqa: PLC0415
+
         try:
-            return selenium.search(count, words, agent, options, profile)
+            return selenium_backend.search(count, words, agent, options, profile)
         except login.LoginRequiredError as e:
             fallback_allowed = (
                 str(getattr(options, 'backend', 'auto')).lower() == 'auto'
@@ -49,6 +51,10 @@ def perform_searches(
             if not fallback_allowed:
                 raise
             log.warning('%s Falling back to keyboard typing (pynput).', e)
-            return pynput.search(count, words, agent, options, profile)
+            from bing_rewards.search import pynput as pynput_backend  # noqa: PLC0415
 
-    return pynput.search(count, words, agent, options, profile)
+            return pynput_backend.search(count, words, agent, options, profile)
+
+    from bing_rewards.search import pynput as pynput_backend  # noqa: PLC0415
+
+    return pynput_backend.search(count, words, agent, options, profile)
