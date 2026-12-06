@@ -111,7 +111,9 @@ def _sanitize_headers(headers: dict[str, str]) -> dict[str, str]:
 
 def _read_cookie_file(path: str | Path) -> object:
     """Read and permission-check a cookie JSON file; return the parsed payload."""
-    p = Path(path)
+    # Keep an existing Path concrete type (e.g. pytest's tmp_path on Windows)
+    # so tests can mock ``os.name == 'posix'`` without forcing PosixPath.
+    p = path if isinstance(path, Path) else Path(path)
     if os.name == 'posix':
         mode = stat.S_IMODE(p.stat().st_mode)
         if mode & 0o077:

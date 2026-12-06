@@ -20,9 +20,6 @@ from argparse import Namespace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from pynput import keyboard
-from pynput.keyboard import Key
-
 from bing_rewards import earn as earn_module
 from bing_rewards import options as app_options
 from bing_rewards.log import get_logger, setup_logging
@@ -138,6 +135,9 @@ def _listen_for_abort(thread: threading.Thread, options: Namespace) -> bool:
     Returns ``True`` when the thread finished naturally, ``False`` when aborted.
     """
     if not options.headless:
+        from pynput import keyboard  # noqa: PLC0415
+        from pynput.keyboard import Key  # noqa: PLC0415
+
         print('Press ESC to quit searching')
         try:
             with keyboard.Events() as events:
