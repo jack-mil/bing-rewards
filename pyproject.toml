@@ -27,9 +27,6 @@
     "selenium>=4.49.0",
 ]
 
-  [project.optional-dependencies]
-  headless = ["selenium~=4.20"]
-
   [project.urls]
     Homepage = "https://pypi.org/project/auto-bing-rewards/"
     Source = "https://github.com/involvex/bing-rewards"

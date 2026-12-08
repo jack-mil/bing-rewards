@@ -13,7 +13,7 @@
           {
             "type": "toml",
             "path": "uv.lock",
-            "jsonpath": "$.package[?(@.name.value=='bing-rewards')].version"
+            "jsonpath": "$.package[?(@.name.value=='auto-bing-rewards')].version"
           }
         ]
     }

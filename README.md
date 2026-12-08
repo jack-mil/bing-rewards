@@ -25,9 +25,10 @@ Please submit an issue or pull-request if you have an idea for a feature
 * Enter random search queries into your browser *a-la* Auto Hotkey.
 * Use a mobile user agent to get mobile points (`--mobile`)
 * Configurable number of searches with `--count=`
-* Install as self-contained python application with minimal dependencies (`pynput`)
-* Fine tune delay and set browser executable with [config](#configuration) at `$XDG_CONFIG_HOME` or `%APPDATA%` on Windows
-* Not intended as an automated or headless service. Simply assists with what would regularly be a manual task.
+* Install as self-contained python application (`pynput` + `selenium`)
+* Fine tune delay and set browser executable with [config](#config) at `$XDG_CONFIG_HOME` or `%APPDATA%` on Windows
+* Opt-in earn automation (`--earn` / `--explore-only`) and points snapshot (`--points`) after a one-time `--setup-login`
+* Optional headless Chrome/Edge for searches (`--headless`) via a dedicated profile (not your default browser User Data)
 
 
 > [!Important]
@@ -59,16 +60,18 @@ Clone the repo and install locally. See: [Developing](#development--contribution
 
 - At least Python 3.10
 
-- [pynput](https://github.com/moses-palmer/pynput) (installed with package). Used to control keypresses and type Bing search URLS.
+- [pynput](https://github.com/moses-palmer/pynput) (installed with package). Used to control keypresses and type Bing search URLs in the default (headed) search path.
   > [!Warning]
-  >  Bing-Rewards *will* take control away from the keyboard while running. **Pynput** performs key presses. i.e., it does not operate headless or in the background.
+  > When using the pynput backend, Bing-Rewards *will* take control away from the keyboard while running.
 
-- `chrome` must be discoverable on the system PATH. [Download Google Chrome](https://www.google.com/intl/en/chrome/).
+- [selenium](https://www.selenium.dev/) (installed with package). Used for `--headless` searches, `--setup-login`, and browser automation when selected via `--backend`.
+
+- `chrome` or Microsoft Edge must be discoverable on the system PATH. [Download Google Chrome](https://www.google.com/intl/en/chrome/).
   If your Chromium based browser has a different name use the `--exe` flag with an absolute path to the browser executable to use (e.g. `--exe=$(which brave-browser)`).
-  See also: `"browser-path"` option in the [config](#configuration) file.
+  See also: `"browser-path"` option in the [config](#config) file. Edge is preferred for `--setup-login`.
 
 - To earn points from searching, you *must* also have logged into [bing.com](https://www.bing.com) with your Microsoft account at least once, to save cookies.
-- For `--earn`, `--explore-only`, and `--points`, run **`bing-rewards --setup-login`** once. That opens a dedicated Edge profile (not your default Edge User Data), signs you into Rewards, and saves session cookies plus an OAuth Bearer token. Platform `dapi/me` is an API — opening it in a browser tab will show “website is not available”; that is expected.
+- For `--earn`, `--explore-only`, and `--points`, run **`bing-rewards --setup-login`** once. That opens a dedicated Edge profile (not your default Edge User Data), signs you into Rewards, and saves session cookies (`cookies.json`) plus an OAuth Bearer token (`tokens.json`) under `%APPDATA%\bing-rewards` (or `$XDG_CONFIG_HOME/bing-rewards`). Platform `dapi/me` is an API — opening it in a browser tab will show “website is not available”; that is expected.
 
 ## Usage
 
@@ -93,6 +96,14 @@ Run searches sequentially across multiple Chrome profiles
 
 `$ bing-rewards --profile "Default" "Profile 1" "Profile 2"`
 
+One-time login, then complete Explore-on-Bing cards and print a points snapshot
+
+```bash
+bing-rewards --setup-login
+bing-rewards --explore-only
+bing-rewards --points
+```
+
 Launches Chrome as a subprocess with special flags. Tested on Windows 10 and Linux (Ubuntu + Arch), however it should work on Mac OS as well.
 
 > [!Warning]
@@ -111,7 +122,7 @@ Options supplied at execution time override any config.
 | `-b`, `--bing`             | Use this flag if Bing is already your default search engine. Bypasses constructing a bing.com URL      |
 | `-d`, `--desktop`          | Only use desktop user agent                                                                            |
 | `-m`, `--mobile`           | Only use a mobile user agent                                                                           |
-| `-n`, `--dryrun`           | Do everything but type the search query                                                                |
+| `-n`, `--dryrun`           | Do everything but type the search query / report earn activities                                       |
 | `--exe PATH`               | The full path of the Chrome compatible browser executable (Brave and Chrome tested)                    |
 | `--load-delay SEC`         | Override the time given to Chrome to load in seconds                                                   |
 | `--search-delay MIN[,MAX]` | Set the time between individual searches, in seconds. Can specify a range to get random delays         |
@@ -119,12 +130,16 @@ Options supplied at execution time override any config.
 | `--nowindow`               | Don't open a new Chrome window, just type the keys                                                     |
 | `-X`, `--no-exit`          | Do not close the browser after completing a search                                                     |
 | `--profile`                | Run searches using specified Chrome profile(s). Multiple profiles can be specified to run sequentially |
+| `--headless`               | Run search browser in headless mode (dedicated profile; use `--setup-login` once first)                |
 | `--ime`                    | Triggers Windows IME to switch to English input by pressing "shift"                                    |
 | `--setup-login`            | One-time Edge/Chrome login on a dedicated profile; saves cookies + OAuth token for `--earn` / `--points` (does not reuse default Edge User Data) |
-| `--earn`                   | Discover and complete earn activities (daily set, explore, polls, quizzes) instead of searches. Needs OAuth token from `--setup-login`; cookies still used for `reportActivity` |
-| `--daily-set-only`         | Only complete daily-set quiz/poll items (implies `--earn`)                                              |
+| `--earn`                   | Discover and complete reportable earn cards (explore / urlreward) instead of searches. Needs OAuth from `--setup-login`; cookies used for `reportActivity`. Quizzes/polls are skipped unless they already carry a reportable activity hash |
+| `--daily-set-only`         | Only attempt daily-set items that are auto-completable (implies `--earn`)                              |
 | `--explore-only`           | Only complete "Explore on Bing" / "Auf Bing erkunden" cards (implies `--earn`); skips sweepstakes / Weiter verdienen |
+| `--earn-delay SEC`         | Delay between earn activities in seconds (defaults to `--search-delay`)                                |
 | `--earn-headed`            | Run the `--earn` browser visibly (for debugging)                                                        |
+| `--points`                 | Read the rewards snapshot (points, quotas, streaks) and exit without searching                         |
+| `--cookies-file PATH`      | Session cookie JSON for `--points` / `--earn` (defaults to the file written by `--setup-login`)        |
 
 ## Config
 A config file is also generated in $XDG_CONFIG_HOME or %APPDATA% on Windows

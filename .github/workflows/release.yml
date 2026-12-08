@@ -32,7 +32,7 @@ jobs:
     if: ${{ needs.release-please.outputs.prs_created }}
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/bing-rewards
+      url: https://test.pypi.org/p/auto-bing-rewards
     permissions:
       id-token: write # IMPORTANT: mandatory for trusted publishing
 
@@ -59,7 +59,7 @@ jobs:
     if: ${{ needs.release-please.outputs.release_created }}
     environment:
       name: pypi
-      url: https://pypi.org/p/bing-rewards
+      url: https://pypi.org/p/auto-bing-rewards
     permissions:
       id-token: write # IMPORTANT: mandatory for trusted publishing
 

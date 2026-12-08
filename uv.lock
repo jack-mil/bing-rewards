@@ -24,11 +24,6 @@ dependencies = [
     { name = "selenium" },
 ]
 
-[package.optional-dependencies]
-headless = [
-    { name = "selenium" },
-]
-
 [package.dev-dependencies]
 dev = [
     { name = "pre-commit-uv" },
@@ -41,9 +36,7 @@ dev = [
 requires-dist = [
     { name = "pynput", specifier = "~=1.8" },
     { name = "selenium", specifier = ">=4.49.0" },
-    { name = "selenium", marker = "extra == 'headless'", specifier = "~=4.20" },
 ]
-provides-extras = ["headless"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -41,3 +41,4 @@
 ## CI/CD
 - Linting: GitHub Actions runs ruff on PRs to master
 - Release: Push to master triggers automated release via release-please
+- PyPI / lockfile package name is `auto-bing-rewards` (release-please `uv.lock` jsonpath must match; manifest should stay in sync with `pyproject.toml` version)

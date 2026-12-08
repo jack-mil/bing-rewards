@@ -252,17 +252,17 @@ def parse_args() -> Namespace:
     p.add_argument(
         '--earn',
         help=(
-            'Discover and complete earn activities from '
-            'https://rewards.bing.com/earn (daily set, explore, polls, quizzes) '
+            'Discover and complete reportable earn cards (explore / urlreward) '
             'instead of searches. Uses the OAuth token + cookies from --setup-login '
-            '(or --cookies-file for reportActivity); no browser is launched.'
+            '(or --cookies-file for reportActivity). Quizzes/polls are skipped unless '
+            'they already carry a reportable activity hash.'
         ),
         action=BooleanOptionalAction,
         default=None,
     )
     p.add_argument(
         '--daily-set-only',
-        help='Only complete daily-set quiz/poll items (implies --earn)',
+        help='Only attempt daily-set items that are auto-completable (implies --earn)',
         action=BooleanOptionalAction,
         default=None,
     )
